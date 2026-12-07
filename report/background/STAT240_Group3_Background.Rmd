@@ -1,0 +1,119 @@
+---
+title: "STAT 240 - Group 3 Final Project Report"
+subtitle: "Loan Interest Rates by Repayment Term"
+author: "Lehan Wu"
+output:
+  html_document:
+    toc: false
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                     error = FALSE, fig.width = 7, fig.height = 4.5,
+                     fig.align = "center", dpi = 150)
+library(ggplot2)
+```
+
+<!-- This file contains only Background, not the group's entire final report.
+Place the original loans_full_schema.csv beside this Rmd or in a data subfolder.
+When merging, keep one YAML header and one setup chunk in the full report.
+Retain the data preparation code below before this section's inline R expressions.
+The original CSV is never modified. -->
+
+```{r background-data, include=FALSE}
+# Read the original data
+bg_raw <- read.csv("loans_full_schema.csv")
+
+# Check the issue months and missing values
+table(bg_raw$issue_month)
+bg_missing <- sum(is.na(bg_raw$term) | is.na(bg_raw$interest_rate))
+
+# Keep the two loan terms and remove rows with missing rates
+bg_data <- subset(bg_raw, term %in% c(36, 60) & !is.na(interest_rate))
+bg_removed <- nrow(bg_raw) - nrow(bg_data)
+
+# Label the two groups for the graphs
+bg_data$loan_term <- factor(bg_data$term,
+                            levels = c(36, 60),
+                            labels = c("36 months", "60 months"))
+
+# Separate the interest rates into two groups
+rates_36 <- bg_data$interest_rate[bg_data$term == 36]
+rates_60 <- bg_data$interest_rate[bg_data$term == 60]
+
+# Calculate the sample size and average rate for each group
+bg_summary <- data.frame(
+  loan_term = c("36 months", "60 months"),
+  n = c(length(rates_36), length(rates_60)),
+  mean = c(mean(rates_36), mean(rates_60))
+)
+
+# Calculate the difference in average rates
+bg_diff <- mean(rates_60) - mean(rates_36)
+
+# Choose colors for the two groups
+bg_colors <- c("36 months" = "lightblue", "60 months" = "orange")
+```
+
+# Background
+
+## Data source and context
+
+We use OpenIntro's [*Loan data from Lending Club* (`loans_full_schema`)](https://www.openintro.org/data/index.php?data=loans_full_schema), which contains `r format(nrow(bg_raw), big.mark = ",")` loan records and `r ncol(bg_raw)` variables. The original source is LendingClub, an online lending platform. These records describe loans made through the platform, rather than responses to a survey or loans assigned by researchers. OpenIntro provides the data for download but does not describe the exact procedure used to select these records from LendingClub's larger database. We therefore do not assume that they form a random sample of all loans.
+
+Each row represents one issued loan, with information about the borrower and the loan's terms. The `issue_month` field places the loans in January through March 2018. Our question is: **How did the average interest rate differ between 60-month and 36-month LendingClub loans issued during this period?**
+
+The variables used in this comparison are described below.
+
+| Variable | Meaning | Use in this report |
+|:--|:--|:--|
+| `term` | Scheduled repayment period, in months: 36 (three years) or 60 (five years). | Separates loans into the two comparison groups. |
+| `interest_rate` | Interest rate charged on the loan, recorded as a percentage; for example, 12 means 12%. | Measures the rate charged in each group. |
+
+A longer repayment period gives a borrower more time to repay the loan. The interest rate affects the cost of borrowing, but it is not the same as the total dollars of interest paid. Total interest also depends on the loan amount, repayment period, and repayment history. Our comparison focuses on rates, not total borrowing costs.
+
+## Data considerations
+
+`r if (bg_missing == 0) "Neither loan term nor interest rate has missing values." else paste(bg_missing, "records have a missing loan term or interest rate.")` We keep records with a 36- or 60-month term and an available, finite interest rate. This leaves `r format(nrow(bg_data), big.mark = ",")` loans, with `r bg_removed` records excluded. The groups contain different numbers of loans: `r format(bg_summary$n[1], big.mark = ",")` have 36-month terms and `r format(bg_summary$n[2], big.mark = ",")` have 60-month terms. The figures below compare rates within each group rather than raw counts.
+
+The data include only loans actually issued, so they do not describe rejected applications or all people seeking credit. Borrowers were not randomly assigned to repayment terms. Differences in credit history, income, or loan amount could help explain differences in rates between the groups. The comparison therefore describes an association and cannot establish that choosing a longer term causes a higher rate. Results from one platform and one three-month period may also differ from those for other lenders or years. High observed rates are retained rather than removed solely because they appear unusual.
+
+## Interest rates by loan term
+
+```{r background-mean-plot, fig.cap="Figure 1. Average interest rate by loan term. Values are calculated from the OpenIntro loan records; n is the number of loans in each group."}
+ggplot(bg_summary, aes(x = loan_term, y = mean, fill = loan_term)) +
+  geom_col(width = 0.55, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%.2f%%\n(n = %s)", mean,
+                               format(n, big.mark = ",", trim = TRUE))),
+            vjust = -0.3, size = 4) +
+  scale_fill_manual(values = bg_colors) +
+  scale_y_continuous(limits = c(0, max(bg_summary$mean) * 1.25),
+                     expand = expansion(mult = c(0, 0.02))) +
+  labs(x = "Loan term", y = "Average interest rate (%)",
+       title = "60-months loans have a higher average interest rate") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.x = element_blank())
+```
+```
+
+Figure 1 directly addresses our question. The average rate is **`r round(bg_summary$mean[2], 2)`% for 60-month loans**, compared with **`r round(bg_summary$mean[1], 2)`% for 36-month loans**. The difference is approximately **`r round(bg_diff, 2)` percentage points**, calculated as the 60-month average minus the 36-month average. This supports the report's finding that longer-term loans in these records were associated with higher average rates.
+
+```{r background-distribution-plot, fig.cap="Figure 2. Distribution of interest rates by loan term. Boxes show the middle half of rates, horizontal lines mark the median, and diamonds mark the average. Points beyond the whiskers are retained observations."}
+ggplot(bg_data, aes(x = loan_term, y = interest_rate, fill = loan_term)) +
+  geom_boxplot(width = 0.5, alpha = 0.7, outlier.alpha = 0.15,
+               outlier.size = 1, show.legend = FALSE) +
+  stat_summary(fun = mean, geom = "point", shape = 23, size = 3,
+               fill = "white", color = "black") +
+  scale_fill_manual(values = bg_colors) +
+  labs(x = "Loan term", y = "Interest rate (%)",
+       title = "Interest rates vary within both loan-term groups") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.x = element_blank())
+```
+
+Figure 2 adds information that the averages alone do not show: rates vary within both groups, and the groups overlap. Thus, the higher average for 60-month loans does not mean that every 60-month loan has a higher rate than every 36-month loan. This variation reinforces the need to distinguish the overall group comparison from the rate an individual borrower might receive.
+
+## Data reference
+
+OpenIntro. *Loan data from Lending Club*. Original data source: LendingClub. https://www.openintro.org/data/index.php?data=loans_full_schema (accessed December 7, 2026).
