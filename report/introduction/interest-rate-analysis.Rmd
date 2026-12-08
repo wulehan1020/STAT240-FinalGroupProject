@@ -1,0 +1,124 @@
+---
+title: "STAT 240 Final Project"
+output:
+  html_document:
+    pandoc_args: ["--strip-comments"]
+---
+
+```{r setup, include=TRUE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  comment = NA
+)
+```
+
+## Introduction
+
+A longer loan term gives borrowers more time to repay, and the interest rate affects how much they pay to borrow. We asked how the average interest rate differed between 60-month and 36-month loans issued through LendingClub from January through March 2018. In the records we examined, 60-month loans had an average interest rate about four percentage points higher than 36-month loans.
+
+## Background
+
+<!--
+Drafting notes before the figure:
+- Cite the OpenIntro data documentation: https://www.openintro.org/data/index.php?data=loans_full_schema
+- Source: LendingClub loan records distributed by OpenIntro. Explain what the source establishes about how the records were obtained.
+- One row represents one issued loan. The 10,000 records cover January through March 2018.
+- term is the loan length in months. interest_rate is the interest rate, expressed as a percentage.
+-->
+
+```{r load-data}
+loans <- read.csv("../../data/loans_full_schema.csv")
+
+cat("Total loan records:", nrow(loans), "\n")
+cat("\nLoans by issue month\n")
+print(table(loans$issue_month, useNA = "always"))
+
+cat("\nLoans by term (months)\n")
+print(table(loans$term, useNA = "always"))
+
+cat("\nInterest rate summary (%)\n")
+print(summary(loans$interest_rate))
+```
+
+```{r interest-rate-boxplot, fig.width=7, fig.height=4}
+analysis_loans <- subset(
+  loans,
+  term %in% c(36, 60) & !is.na(interest_rate)
+)
+
+boxplot(
+  interest_rate ~ term,
+  data = analysis_loans,
+  main = "LendingClub Interest Rates by Loan Term",
+  xlab = "Loan term (months)",
+  ylab = "Interest rate (%)",
+  col = c("lightblue", "lightgreen")
+)
+```
+
+```{r mean-comparison}
+group_sizes <- table(analysis_loans$term)
+
+mean_rates <- tapply(
+  analysis_loans$interest_rate,
+  analysis_loans$term,
+  mean
+)
+
+mean_diff <- mean_rates[["60"]] - mean_rates[["36"]]
+
+cat("Loans included in the comparison by term (months)\n")
+print(group_sizes)
+
+cat("\nMean interest rate by term (%)\n")
+print(round(mean_rates, 2))
+
+cat(
+  "\nMean difference (60 months minus 36 months):",
+  sprintf("%.2f percentage points\n", mean_diff)
+)
+```
+
+<!--
+Drafting notes after the figure:
+- Compare the medians and describe the overlap between the two boxes. Median rates: 10.42% (36 months) and 14.07% (60 months).
+- Group sizes and sample means: 6,970 loans at 11.24% (36 months), 3,030 loans at 15.15% (60 months).
+- Sample mean difference, calculated before rounding: 3.90 percentage points (60 months minus 36 months).
+-->
+
+## Statistical Analysis
+
+```{r interest-rate-test}
+rates_60 <- analysis_loans$interest_rate[analysis_loans$term == 60]
+rates_36 <- analysis_loans$interest_rate[analysis_loans$term == 36]
+
+rate_test <- t.test(
+  x = rates_60,
+  y = rates_36,
+  alternative = "two.sided",
+  conf.level = 0.95
+)
+
+rate_test
+```
+
+<!--
+Drafting notes:
+- Define the parameter as the population mean rate for 60-month loans minus the population mean rate for 36-month loans.
+- Null hypothesis: the population mean difference is zero. Alternative hypothesis: the difference is nonzero.
+- Method: two-sided Welch two-sample t-test and a 95% confidence interval.
+- Conditions: discuss group sizes and what the boxplots show about spread and extreme observations. Address whether the available documentation supports independent observations and representative sampling.
+- Results: t = 36.16, df = 5047.36, p < 0.001. The 95% confidence interval is 3.69 to 4.11 percentage points.
+-->
+
+## Discussion
+
+<!--
+Drafting notes:
+- Answer the research question in everyday language. Give the direction and estimated size of the difference.
+- Explain that the interval gives a range of plausible values for the population mean difference under the assumptions of the analysis.
+- Discuss the scope of the data and the uncertainty about how the loans were selected. Describe the result as an association between loan term and interest rate.
+- Possible follow-up: compare the two loan terms within the same credit grade.
+-->
