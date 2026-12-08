@@ -1,0 +1,125 @@
+---
+title: "Stat 240 Final Project"
+output: html_document
+date: "2026-11-20"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+```
+
+```{r}
+loans <- read_csv("loans_full_schema (1).csv")
+```
+
+```{r}
+# Select the explanatory variable (loan term) and the
+# quantitative response variable (interest rate).
+
+loans <- select(loans, term, interest_rate)
+
+# Examine the distributions of interest rates for both loan
+# terms to identify skewness, outliers, and differences in spread.
+
+ggplot(loans, aes(x = term, y = interest_rate, 
+                 group = term, fill = term)) + geom_boxplot()
+```
+
+# Statistical Analysis
+
+```{r}
+# Parameters of interest:
+# mu1 = population mean interest rate for 36-month loans.
+# mu2 = population mean interest rate for 60-month loans.
+# The parameter of interest is the difference mu1 - mu2.
+
+# Inference method:
+# Welch's two-sample t-test for the difference between
+# two independent population means.
+
+# Hypotheses:
+# H0: mu1 - mu2 = 0
+# HA: mu1 - mu2 != 0
+
+# We use a two-sided test because we are investigating whether
+# the population means differ in either direction.
+
+# Significance level:
+alpha <- 0.05
+
+# Calculate the sample size, sample mean, and sample
+# standard deviation for each loan term.
+
+loan_summary <- loans %>%
+  group_by(term) %>%
+  summarise(
+    n = sum(!is.na(interest_rate)),
+    mean = mean(interest_rate, na.rm = TRUE),
+    sd = sd(interest_rate, na.rm = TRUE)
+  )
+
+loan_summary
+
+xbar1 <- loan_summary$mean[1]
+xbar2 <- loan_summary$mean[2]
+
+s1 <- loan_summary$sd[1]
+s2 <- loan_summary$sd[2]
+
+n1 <- loan_summary$n[1]
+n2 <- loan_summary$n[2]
+
+# Check assumptions:
+
+# The response variable is quantitative because interest
+# rates are numerical measurements.
+
+# The two groups are independent because each loan belongs
+# to only one loan term group. We assume individual loan
+# observations are independent of one another.
+
+# Check whether both sample sizes are sufficiently large
+# for the Central Limit Theorem to apply.
+
+n1 >= 30
+n2 >= 30
+
+#Examine the ratio of sample standard deviations.
+
+max(s1, s2) / min(s1, s2)
+
+# Calculate the point estimate for the difference between
+# the two population means.
+
+xbar1 - xbar2
+
+# Calculate the standard error of the difference
+# between the two sample means.
+
+SE <- sqrt(s1^2/n1 + s2^2/n2)
+SE
+
+# Calculate the observed t-test statistic under the
+# null hypothesis that the difference in means is zero.
+
+t_stat <- (xbar1 - xbar2) / SE
+t_stat
+
+# Calculate the degrees of freedom using Welch's formula.
+
+df <- (s1^2/n1 + s2^2/n2)^2 /
+  ((s1^2/n1)^2/(n1-1) + (s2^2/n2)^2/(n2-1))
+
+df
+
+# Calculate the two-sided p-value using the t-distribution.
+
+p_value <- 2 * pt(-abs(t_stat), df)
+p_value
+
+# Determine whether the p-value is smaller than the
+# significance level of 0.05.
+
+p_value < alpha
+```
