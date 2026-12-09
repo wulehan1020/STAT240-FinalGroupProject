@@ -1,0 +1,273 @@
+---
+title: "Loan Interest Rates by Repayment Term"
+subtitle: "STAT 240 Final Report | Section 342, Group 3"
+author: "Group 3"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                     error = FALSE, fig.width = 7, fig.height = 4.5,
+                     fig.align = "center", dpi = 150)
+library(ggplot2)
+library(dplyr)
+```
+
+```{r background-data, include=FALSE}
+# Read the original data
+bg_raw <- read.csv("../data/loans_full_schema.csv")
+
+# Check the issue months and missing values
+table(bg_raw$issue_month)
+bg_missing <- sum(is.na(bg_raw$term) | is.na(bg_raw$interest_rate))
+
+# Keep the two loan terms and remove rows with missing rates
+bg_data <- subset(bg_raw, term %in% c(36, 60) & is.finite(interest_rate))
+bg_removed <- nrow(bg_raw) - nrow(bg_data)
+
+# Label the two groups for the graphs
+bg_data$loan_term <- factor(bg_data$term,
+                            levels = c(36, 60),
+                            labels = c("36 months", "60 months"))
+
+# Separate the interest rates into two groups
+rates_36 <- bg_data$interest_rate[bg_data$term == 36]
+rates_60 <- bg_data$interest_rate[bg_data$term == 60]
+
+# Calculate the sample size and average rate for each group
+bg_summary <- data.frame(
+  loan_term = c("36 months", "60 months"),
+  n = c(length(rates_36), length(rates_60)),
+  mean = c(mean(rates_36), mean(rates_60))
+)
+
+# Calculate the difference in average rates
+bg_diff <- mean(rates_60) - mean(rates_36)
+
+# Choose colors for the two groups
+bg_colors <- c("36 months" = "lightblue", "60 months" = "orange")
+```
+
+```{r analysis-calculations, include=FALSE}
+# The order matches the report: 60 months minus 36 months.
+rate_test <- t.test(rates_60, rates_36, alternative = "two.sided",
+                    conf.level = 0.95, var.equal = FALSE)
+```
+
+# Introduction
+
+A longer loan term gives borrowers more time to repay, and the interest rate affects how much they pay to borrow. We asked how the average interest rate differed between 60-month and 36-month loans issued through LendingClub from January through March 2018. In the records we examined, 60-month loans had an average interest rate about four percentage points higher than 36-month loans.
+
+# Background
+
+## Data source and context
+
+We use OpenIntro's [*Loan data from Lending Club* (`loans_full_schema`)](https://www.openintro.org/data/index.php?data=loans_full_schema), which contains `r format(nrow(bg_raw), big.mark = ",")` loan records and `r ncol(bg_raw)` variables. The original source is LendingClub, an online lending platform. These records describe loans made through the platform, rather than responses to a survey or loans assigned by researchers. OpenIntro provides the data for download but does not describe the exact procedure used to select these records from LendingClub's larger database. We therefore do not assume that they form a random sample of all loans.
+
+Each row represents one issued loan, with information about the borrower and the loan's terms. The `issue_month` field places the loans in January through March 2018. Our question is: **How did the average interest rate differ between 60-month and 36-month LendingClub loans issued during this period?**
+
+The variables used in this comparison are described below.
+
+| Variable | Meaning | Use in this report |
+|:--|:--|:--|
+| `term` | Scheduled repayment period, in months: 36 (three years) or 60 (five years). | Separates loans into the two comparison groups. |
+| `interest_rate` | Interest rate charged on the loan, recorded as a percentage; for example, 12 means 12%. | Measures the rate charged in each group. |
+
+A longer repayment period gives a borrower more time to repay the loan. The interest rate affects the cost of borrowing, but it is not the same as the total dollars of interest paid. Total interest also depends on the loan amount, repayment period, and repayment history. Our comparison focuses on rates, not total borrowing costs.
+
+## Data considerations
+
+`r if (bg_missing == 0) "Neither loan term nor interest rate has missing values." else paste(bg_missing, "records have a missing loan term or interest rate.")` We keep records with a 36- or 60-month term and an available, finite interest rate. This leaves `r format(nrow(bg_data), big.mark = ",")` loans, with `r bg_removed` records excluded. The groups contain different numbers of loans: `r format(bg_summary$n[1], big.mark = ",")` have 36-month terms and `r format(bg_summary$n[2], big.mark = ",")` have 60-month terms. The figures below compare rates within each group rather than raw counts.
+
+The data include only loans actually issued, so they do not describe rejected applications or all people seeking credit. Borrowers were not randomly assigned to repayment terms. Differences in credit history, income, or loan amount could help explain differences in rates between the groups. The comparison therefore describes an association and cannot establish that choosing a longer term causes a higher rate. Results from one platform and one three-month period may also differ from those for other lenders or years. High observed rates are retained rather than removed solely because they appear unusual.
+
+## Interest rates by loan term
+
+```{r background-mean-plot, fig.cap="Figure 1. Average interest rate by loan term. Values are calculated from the OpenIntro loan records; n is the number of loans in each group."}
+ggplot(bg_summary, aes(x = loan_term, y = mean, fill = loan_term)) +
+  geom_col(width = 0.55, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%.2f%%\n(n = %s)", mean,
+                               format(n, big.mark = ",", trim = TRUE))),
+            vjust = -0.3, size = 4) +
+  scale_fill_manual(values = bg_colors) +
+  scale_y_continuous(limits = c(0, max(bg_summary$mean) * 1.25),
+                     expand = expansion(mult = c(0, 0.02))) +
+  labs(x = "Loan term", y = "Average interest rate (%)",
+       title = "60-month loans have a higher average interest rate") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.x = element_blank())
+```
+
+Figure 1 shows that 60-month loans had a higher average interest rate than 36-month loans, supporting the main finding that longer loan terms were associated with higher rates in these records.
+
+```{r background-distribution-plot, fig.cap="Figure 2. Distribution of interest rates by loan term. Boxes show the middle half of rates, horizontal lines mark the median, and diamonds mark the average. Points beyond the whiskers are retained observations."}
+ggplot(bg_data, aes(x = loan_term, y = interest_rate, fill = loan_term)) +
+  geom_boxplot(width = 0.5, alpha = 0.7, outlier.alpha = 0.15,
+               outlier.size = 1, show.legend = FALSE) +
+  stat_summary(fun = mean, geom = "point", shape = 23, size = 3,
+               fill = "white", color = "black") +
+  scale_fill_manual(values = bg_colors) +
+  labs(x = "Loan term", y = "Interest rate (%)",
+       title = "Interest rates vary within both loan-term groups") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.x = element_blank())
+```
+
+Figure 2 shows that interest rates varied within both groups and their distributions overlapped. Therefore, a 60-month loan did not always have a higher rate than a 36-month loan.
+
+# Statistical Analysis
+```{r statistical-analysis-calculations, include=FALSE}
+# Use the cleaned data from the Background section.
+loans <- bg_data
+
+# Calculate the sample size, mean, and SD for each loan term.
+loan_summary <- loans %>%
+  group_by(term) %>%
+  summarise(
+    n = n(),
+    mean = mean(interest_rate),
+    sd = sd(interest_rate),
+    .groups = "drop"
+  )
+
+loan_summary
+
+# Parameters:
+# mu1 = population mean interest rate for 60-month loans.
+# mu2 = population mean interest rate for 36-month loans.
+# Difference of interest: mu1 - mu2.
+
+# Hypotheses:
+# H0: mu1 - mu2 = 0
+# HA: mu1 - mu2 != 0
+
+# Two-sided Welch two-sample t-test.
+alpha <- 0.05
+
+# Extract values by term so that the direction is explicit.
+xbar_60month <- loan_summary$mean[2]
+xbar_36month <- loan_summary$mean[1]
+
+s_60month <- loan_summary$sd[2]
+s_36month <- loan_summary$sd[1]
+
+n_60month <- loan_summary$n[2]
+n_36month <- loan_summary$n[1]
+
+# Check whether both groups have large sample sizes.
+n_60month >= 30
+n_36month >= 30
+
+# Compare sample spreads.
+# Welch's test does not require equal population variances.
+sd_ratio <- max(s_60month, s_36month) / min(s_60month, s_36month)
+
+# Estimated difference in mean rates (percentage points).
+mean_diff <- xbar_60month - xbar_36month
+
+# Standard error.
+SE <- sqrt(s_60month^2 / n_60month + s_36month^2 / n_36month)
+
+# Test statistic under H0.
+t_stat <- mean_diff / SE
+
+# Welch degrees of freedom.
+df <- (s_60month^2 / n_60month + s_36month^2 / n_36month)^2 /
+  ((s_60month^2 / n_60month)^2 / (n_60month - 1) + (s_36month^2 / n_36month)^2 / (n_36month - 1))
+
+# Two-sided p-value.
+p_value <- 2 * pt(-abs(t_stat), df)
+
+# Compare the p-value with the significance level.
+p_value < alpha
+
+# 95% confidence interval.
+t_star <- qt(1 - alpha / 2, df)
+
+lower <- mean_diff - t_star * SE
+upper <- mean_diff + t_star * SE
+
+c(lower = lower, upper = upper)
+
+# Check the manual calculations using R's built-in test.
+# Keep this object because the report's inline R code uses it.
+rate_test <- t.test(
+  x = loans$interest_rate[loans$term == 60],
+  y = loans$interest_rate[loans$term == 36],
+  alternative = "two.sided",
+  conf.level = 0.95,
+  var.equal = FALSE
+)
+```
+## Parameters, hypotheses, and method
+
+Let $\mu_{60}$ and $\mu_{36}$ denote the population mean interest rates for 60-month and 36-month LendingClub loans issued from January through March 2018. Our parameter is $\Delta=\mu_{60}-\mu_{36}$, measured in percentage points. Inference to this population is conditional on assumptions about the selection and independence of the observed loans.
+
+We use a two-sided Welch two-sample t-test at the significance level $\alpha=0.05$, with hypotheses
+
+$$H_0:\mu_{60}-\mu_{36}=0,\qquad H_A:\mu_{60}-\mu_{36}\ne0.$$
+
+We also calculate a 95% confidence interval for the same difference. Welch's method allows the two groups to have different variances and sample sizes.
+
+## Assumptions
+
+Interest rate is a quantitative response, and the two term groups are unpaired. Each record belongs to only one group, but this alone does not establish independence between records. We assume independent observations; repeat borrowers or shared lending conditions could violate that assumption, and the available information does not establish independence.
+
+The sample sizes are `r length(rates_36)` for 36-month loans and `r length(rates_60)` for 60-month loans. Figure 2 shows variation and some high rates, especially in the 36-month group. Both samples are large, so the central limit theorem supports approximating the sampling distribution of the difference in means by a normal distribution, conditional on independence. Equal population variances are not required for Welch's test.
+
+The exact selection procedure is not documented, so random or representative sampling cannot be verified. We also cannot verify the usual condition that a sample drawn without replacement is less than 10% of its source population. The test and interval below are therefore conditional calculations; they do not resolve possible selection bias or dependence. These limitations are addressed in the Discussion.
+
+## Numerical results
+
+```{r analysis-summary, echo=FALSE, warning=FALSE, message=FALSE}
+analysis_summary <- data.frame(
+  Term = c("36 months", "60 months"),
+  Loans = c(n_36month, n_60month),
+  `Mean rate (%)` = c(xbar_36month, xbar_60month),
+  `SD (percentage points)` = c(s_36month, s_60month),
+  check.names = FALSE
+)
+
+knitr::kable(
+  analysis_summary,
+  digits = 3,
+  caption = "Table 1. Interest-rate summaries by loan term."
+)
+```
+
+The estimated difference (60 months rate - 36 months rate) is **`r sprintf("%.3f", mean_diff)` percentage points**. The Welch test gives t = `r sprintf("%.3f", t_stat)`, with `r sprintf("%.2f", df)` degrees of freedom and **p = `r sprintf("%.3e", p_value)` < 0.001**. The **95% confidence interval** for the population mean difference is **(`r sprintf("%.3f", lower)`, `r sprintf("%.3f", upper)`) percentage points**.
+
+# Discussion
+
+## Findings and interpretation
+
+The comparison of average interest rates of 60-month and 36-month LendingClub loans in the data from January to March 2018 shows that the average interest rate of 60-month loans is higher in these data. Thus, the question of interest rates difference between the two loan terms is answered. Interest rates varied within both groups, and their distributions overlapped. Therefore, it cannot be concluded that all 60-month loans have higher interest rate than all 36-month loans.
+
+The average interest rate was `r sprintf("%.2f", mean(rates_60))`% for 60-month loans and `r sprintf("%.2f", mean(rates_36))`% for 36-month loans, a difference of about `r sprintf("%.2f", bg_diff)` percentage points. Under the assumptions of the analysis, we are 95% confident that the population average rate for 60-month loans was between `r sprintf("%.2f", rate_test$conf.int[1])` and `r sprintf("%.2f", rate_test$conf.int[2])` percentage points higher. If the two groups truly had the same average rate, a difference this large would be very unlikely under the assumptions of our comparison. These results support our main finding that longer-term loans were associated with higher average interest rates. However, they do not show that a longer repayment term caused a higher rate.
+
+These findings can help borrowers understand historical differences in interest rates between repayment terms. However, they cannot predict the rate a particular borrower would receive or how that rate would change if the borrower chose a different term. Borrowers would need to compare actual loan offers to answer those questions.
+
+## Limitations
+
+Some of the limitations of the comparison mentioned above are the fact that the data was collected for one platform and only during three months of 2018. Interest rates may differ for various platforms and at different time periods and therefore the findings cannot be generalized to all loans or current situation. Furthermore, the data is only for the loans that were issued. It does not include loans that were declined or all potential borrowers. Moreover, the way the data was selected is not described in the data description and thus it is not possible to conclude that it is a random sample of all LendingClub loans.
+
+Borrowers were not randomly assigned to 36-month or 60-month repayment terms. Credit history, income, amount of loan, and other borrower features can also contribute to the difference in average interest rates. Thus, the comparison of the two loan terms does not allow concluding that the term of repayment leads to higher interest rate. Moreover, the comparison provides information on the interest rate, not on the total interest. Total interest can be affected by other factors such as amount of loan and history of repayment.
+
+Our analysis compares only two loan terms: 36 months and 60 months. Therefore, it does not establish that interest rates continually increase as loan terms become longer. The finding concerns a difference in group averages, not a pattern that applies to every individual loan.
+
+The reported range also assumes that individual loans provide independent information, but cannot be verified. Repeated borrowers or shared lending conditions could make the range too narrow. Because the selection process is unclear, the range does not account for possible differences between the observed loans and the larger population.
+
+For a borrower comparing repayment options, the result provides context about the rates observed in these records. It does not predict the rate that a particular borrower would receive or show that changing that borrower's repayment term would produce a 3.90-point increase. A useful next step would be to compare actual offers for the same borrower.
+
+## Future research
+
+One of the possible further comparisons could be to compare loans from different years and different platforms to check whether the same result is found in different circumstances. Another possible comparison can be made between borrowers with similar credit history, income and amount of loan for the two loan terms to check whether the difference still exists. Future research could also compare total interest paid to better understand the overall cost of borrowing.
+
+
+# Reference
+
+OpenIntro. *Loan data from Lending Club*. Original data source: LendingClub. https://www.openintro.org/data/index.php?data=loans_full_schema (accessed December 7, 2026).
