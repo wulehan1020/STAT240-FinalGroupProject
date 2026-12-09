@@ -1,0 +1,36 @@
+---
+title: "STAT 240 - Group 3 Discussion"
+subtitle: "Loan Interest Rates by Repayment Term"
+author: "Yicheng Zhao"
+output:
+  html_document:
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+```
+
+<!-- Merge this section into the group's full report, keeping only one YAML
+header and setup chunk. Before submission, replace the single bracketed note
+with the group's final numerical results and their interpretation. Check the
+final Analysis section for any additional unmet assumptions to discuss below.
+-->
+
+# Discussion
+
+## Findings and interpretation
+
+The comparison of average interest rates of 60-month and 36-month LendingClub loans in the data from January to March 2018 shows that the average interest rate of 60-month loans is higher in these data. Thus, the question of interest rates difference between the two loan terms is answered. Interest rates varied within both groups, and their distributions overlapped. Therefore, it cannot be concluded that all 60-month loans have higher interest rate than all 36-month loans.
+
+The average interest rate was 15.15% for 60-month loans and 11.24% for 36-month loans, a difference of about 3.90 percentage points. Under the assumptions of the analysis, we are 95% confident that the population average rate for 60-month loans was between 3.69 and 4.11 percentage points higher. The p-value was below 0.001, providing strong evidence of a difference in average interest rates. These results support our main finding that longer-term loans were associated with higher average interest rates. However, they do not show that a longer repayment term caused a higher rate.
+
+## Limitations
+
+Some of the limitations of the comparison mentioned above are the fact that the data was collected for one platform and only during three months of 2018. Interest rates may differ for various platforms and at different time periods and therefore the findings cannot be generalized to all loans or current situation. Furthermore, the data is only for the loans that were issued. It does not include loans that were declined or all potential borrowers. Moreover, the way the data was selected is not described in the data description and thus it is not possible to conclude that it is a random sample of all LendingClub loans.
+
+Borrowers were not randomly assigned to 36-month or 60-month repayment terms. Credit history, income, amount of loan, and other borrower features can also contribute to the difference in average interest rates. Thus, the comparison of the two loan terms does not allow concluding that the term of repayment leads to higher interest rate. Moreover, the comparison provides information on the interest rate, not on the total interest. Total interest can be affected by other factors such as amount of loan and history of repayment.
+
+## Future research
+
+One of the possible further comparisons could be to compare loans from different years and different platforms to check whether the same result is found in different circumstances. Another possible comparison can be made between borrowers with similar credit history, income and amount of loan for the two loan terms to check whether the difference still exists. Future research could also compare total interest paid to better understand the overall cost of borrowing.
